@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
-  /* config options here */
+  // NOTE: no "output: standalone" — Vercel handles Next.js output itself and
+  // standalone mode breaks its static asset serving (blank page after deploy).
   typescript: {
     ignoreBuildErrors: true,
   },

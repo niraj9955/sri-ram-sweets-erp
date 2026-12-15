@@ -4,6 +4,8 @@ export interface Field {
   label: string
   type?: FieldType
   options?: string[]
+  /** auto-calculated numeric column: mul = product of other plain num cols, sub = first num col - second num col */
+  calc?: 'mul' | 'sub'
 }
 
 export interface ErpModule {
@@ -113,7 +115,7 @@ export const MODULES: ErpModule[] = [
       { label: 'Product', type: 'pn' },
       { label: 'Sold (kg)', type: 'num' },
       { label: 'Rate (₹)', type: 'num' },
-      { label: 'Total (₹)', type: 'num' },
+      { label: 'Total (₹)', type: 'num', calc: 'mul' },
     ],
   },
   {
@@ -124,7 +126,7 @@ export const MODULES: ErpModule[] = [
       { label: 'Product', type: 'pn' },
       { label: 'Produced', type: 'num' },
       { label: 'Sold', type: 'num' },
-      { label: 'Balance', type: 'num' },
+      { label: 'Balance', type: 'num', calc: 'sub' },
     ],
   },
   {

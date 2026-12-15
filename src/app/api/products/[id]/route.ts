@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { db, ensureDb } from '@/lib/db'
+
+export const dynamic = 'force-dynamic'
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    await ensureDb()
     const { id } = await params
     const b = await req.json()
     const name = String(b.name ?? '').trim()
@@ -35,6 +38,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    await ensureDb()
     const { id } = await params
     await db.product.delete({ where: { id } })
     return NextResponse.json({ ok: true })

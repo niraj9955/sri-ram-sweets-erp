@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { db, ensureDb } from '@/lib/db'
 import { SEED_GROUPS } from '@/lib/erp-data'
+
+export const dynamic = 'force-dynamic'
 
 // seed demo data when the table is empty
 async function seedIfEmpty() {
+  await ensureDb()
   const count = await db.groupedEntry.count()
   if (count > 0) return
   await db.groupedEntry.createMany({
@@ -26,6 +29,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    await ensureDb()
     const b = await req.json()
     const modId = String(b.module ?? '').trim()
     const date = String(b.date ?? '').trim()

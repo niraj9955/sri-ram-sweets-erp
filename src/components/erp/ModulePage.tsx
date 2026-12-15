@@ -73,6 +73,46 @@ function Cell({ f, v }: { f: Field; v: string | number }) {
   return <>{s}</>
 }
 
+/*
+ * Smart row helpers — keep every entry form fast and consistent:
+ *  - calc columns (mul / sub) recompute when their operands change
+ *  - picking a product pre-fills an empty Rate column from the product master
+ */
+function autoCalc(
+  cols: Field[],
+  row: string[],
+  changed: number,
+  products: ProductRec[],
+  changedVal: string
+): string[] {
+  const out = row.slice()
+
+  // product picked → pre-fill empty Rate (₹) from product master price
+  if (cols[changed]?.type === 'pn' && changedVal) {
+    const p = products.find((x) => x.name === changedVal)
+    if (p && p.price > 0) {
+      const rateIdx = cols.findIndex(
+        (c, idx) => c.type === 'num' && !c.calc && /rate/i.test(c.label) && !out[idx]
+      )
+      if (rateIdx >= 0) out[rateIdx] = String(p.price)
+    }
+  }
+
+  const plain = cols.map((c, i) => ({ c, i })).filter(({ c }) => c.type === 'num' && !c.calc)
+  cols.forEach((c, i) => {
+    if (c.type !== 'num' || !c.calc || i === changed) return // manual edit wins
+    const operands = plain.filter(({ i: j }) => out[j] !== '' && Number.isFinite(Number(out[j])))
+    if (c.calc === 'mul' && operands.length === plain.length && plain.length > 0) {
+      out[i] = String(Math.round(operands.reduce((acc, { i: j }) => acc * Number(out[j]), 1) * 100) / 100)
+    } else if (c.calc === 'sub' && plain.length >= 2 && operands.length === plain.length) {
+      out[i] = String(
+        Math.round((Number(out[plain[0].i]) - Number(out[plain[1].i])) * 100) / 100
+      )
+    }
+  })
+  return out
+}
+
 function GenericPage({
   mod,
   products,
@@ -204,7 +244,13 @@ function GenericPage({
   }
 
   const setItem = (ri: number, ci: number, v: string) =>
-    setItems((prev) => prev.map((row, i) => (i === ri ? row.map((x, j) => (j === ci ? v : x)) : row)))
+    setItems((prev) =>
+      prev.map((row, i) => {
+        if (i !== ri) return row
+        const next = row.map((x, j) => (j === ci ? v : x))
+        return autoCalc(mod.cols, next, ci, products, v)
+      })
+    )
 
   const removeItem = (ri: number) => {
     setItems((prev) => prev.filter((_, i) => i !== ri))

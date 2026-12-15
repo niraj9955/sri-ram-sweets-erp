@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { db, ensureDb } from '@/lib/db'
 import { PRODUCT_SEED } from '@/lib/erp-data'
+
+export const dynamic = 'force-dynamic'
 
 // seed the full catalogue when the table is empty
 async function seedIfEmpty() {
+  await ensureDb()
   const count = await db.product.count()
   if (count > 0) return
   await db.product.createMany({ data: PRODUCT_SEED })
@@ -22,6 +25,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    await ensureDb()
     const b = await req.json()
     const name = String(b.name ?? '').trim()
     if (!name) {
