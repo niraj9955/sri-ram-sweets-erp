@@ -1,23 +1,30 @@
 import { PrismaClient } from '@prisma/client'
+import { readFileSync } from 'fs'
 
 /*
- * Database bootstrap — works in every environment:
- *  - local sandbox / dev machine: uses DATABASE_URL from .env (db/custom.db)
- *  - Vercel / fresh server: falls back to a writable path and creates the
- *    schema automatically on first request, so the deploy is never blank.
+ * Database — Neon Postgres (cloud, persistent on Vercel and local).
+ *
+ * This sandbox container injects a stale `DATABASE_URL=file:...` into every
+ * process, which would override .env (real env vars win in Next.js). So the
+ * resolver ignores any `file:` URL and reads .env directly. On Vercel there
+ * is no .env file and no file: URL — the real env var is used as-is.
  */
 
-function resolveUrl(): string {
-  if (process.env.DATABASE_URL) return process.env.DATABASE_URL
-  // Vercel serverless: only /tmp is writable
-  if (process.env.VERCEL) return 'file:/tmp/sriram-erp.db'
-  // local fallback (relative to project root)
-  return 'file:./db/custom.db'
+function resolveUrl(): string | undefined {
+  const envUrl = process.env.DATABASE_URL
+  if (envUrl && !envUrl.startsWith('file:')) return envUrl
+  try {
+    const txt = readFileSync('.env', 'utf8')
+    const m = txt.match(/^DATABASE_URL="?([^"\r\n]+)"?/m)
+    if (m && m[1]) return m[1]
+  } catch {
+    /* no .env — normal on Vercel */
+  }
+  return envUrl
 }
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
-  dbReady: Promise<void> | undefined
 }
 
 export const db =
@@ -28,53 +35,3 @@ export const db =
   })
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = db
-
-/* raw DDL matching prisma/schema.prisma — idempotent, safe on every boot */
-const DDL: string[] = [
-  `CREATE TABLE IF NOT EXISTS "ImportEntry" (
-    "id"        TEXT    NOT NULL PRIMARY KEY,
-    "date"      TEXT    NOT NULL,
-    "material"  TEXT    NOT NULL,
-    "qty"       REAL    NOT NULL,
-    "rate"      REAL    NOT NULL,
-    "amount"    REAL    NOT NULL,
-    "vendor"    TEXT    NOT NULL,
-    "transport" REAL    NOT NULL DEFAULT 0,
-    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )`,
-  `CREATE TABLE IF NOT EXISTS "Product" (
-    "id"        TEXT    NOT NULL PRIMARY KEY,
-    "name"      TEXT    NOT NULL,
-    "category"  TEXT    NOT NULL DEFAULT 'Sweets',
-    "price"     REAL    NOT NULL DEFAULT 0,
-    "status"    TEXT    NOT NULL DEFAULT 'Active',
-    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS "Product_name_key" ON "Product"("name")`,
-  `CREATE TABLE IF NOT EXISTS "GroupedEntry" (
-    "id"        TEXT    NOT NULL PRIMARY KEY,
-    "module"    TEXT    NOT NULL,
-    "date"      TEXT    NOT NULL,
-    "items"     TEXT    NOT NULL,
-    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )`,
-]
-
-/**
- * Ensures the database file + tables exist before the first query.
- * Cached in a global promise so it runs once per process.
- */
-export function ensureDb(): Promise<void> {
-  if (!globalForPrisma.dbReady) {
-    globalForPrisma.dbReady = (async () => {
-      for (const sql of DDL) {
-        await db.$executeRawUnsafe(sql)
-      }
-    })().catch((err) => {
-      // allow retry on next request if bootstrap failed
-      globalForPrisma.dbReady = undefined
-      throw err
-    })
-  }
-  return globalForPrisma.dbReady
-}

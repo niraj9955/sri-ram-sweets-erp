@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server'
-import { db, ensureDb } from '@/lib/db'
+import { db } from '@/lib/db'
 import { SEED_IMPORTS } from '@/lib/erp-data'
 
 export const dynamic = 'force-dynamic'
 
 // seed demo data when the table is empty
 async function seedIfEmpty() {
-  await ensureDb()
   const count = await db.importEntry.count()
   if (count > 0) return
   await db.importEntry.createMany({ data: SEED_IMPORTS })
@@ -27,7 +26,6 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    await ensureDb()
     const b = await req.json()
     const date = String(b.date ?? '').trim()
     const material = String(b.material ?? '').trim()
