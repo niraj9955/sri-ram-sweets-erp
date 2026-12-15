@@ -29,8 +29,8 @@ interface ModulePageProps {
   onAddProduct: (p: Omit<ProductRec, 'id'>) => Promise<boolean>
   onUpdateProduct: (id: string, p: Omit<ProductRec, 'id'>) => Promise<boolean>
   onDeleteProduct: (id: string) => void
-  onCreateGroup: (modId: string, date: string, items: (string | number)[][]) => Promise<void>
-  onUpdateGroup: (modId: string, id: string, date: string, items: (string | number)[][]) => Promise<void>
+  onCreateGroup: (modId: string, date: string, items: (string | number)[][]) => Promise<boolean>
+  onUpdateGroup: (modId: string, id: string, date: string, items: (string | number)[][]) => Promise<boolean>
   onDeleteGroup: (modId: string, id: string) => void
   toast: (msg: string) => void
 }
@@ -210,19 +210,23 @@ function GenericPage({
     let msg = editId ? 'Entry updated' : 'Entry saved'
     const other = records.find((x) => x.date === date && x.id !== editId)
     try {
+      let ok: boolean
       if (editId) {
-        await onUpdateGroup(mod.id, editId, date, out)
-        if (other) {
-          await onUpdateGroup(mod.id, other.id, date, [...other.items, ...out])
-          onDeleteGroup(mod.id, editId)
-          msg = 'Merged into existing date'
+        ok = await onUpdateGroup(mod.id, editId, date, out)
+        if (ok && other) {
+          ok = await onUpdateGroup(mod.id, other.id, date, [...other.items, ...out])
+          if (ok) {
+            onDeleteGroup(mod.id, editId)
+            msg = 'Merged into existing date'
+          }
         }
       } else if (other) {
-        await onUpdateGroup(mod.id, other.id, date, [...other.items, ...out])
-        msg = 'Added to existing date'
+        ok = await onUpdateGroup(mod.id, other.id, date, [...other.items, ...out])
+        if (ok) msg = 'Added to existing date'
       } else {
-        await onCreateGroup(mod.id, date, out)
+        ok = await onCreateGroup(mod.id, date, out)
       }
+      if (!ok) return // error toast already shown
       toast(msg)
       closeForm()
     } finally {

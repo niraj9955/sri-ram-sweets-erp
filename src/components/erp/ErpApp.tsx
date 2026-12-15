@@ -127,7 +127,8 @@ export default function ErpApp() {
         body: JSON.stringify(entry),
       })
       if (!res.ok) {
-        toast('Please fill date, qty, rate and vendor')
+        const d = await res.json().catch(() => ({}))
+        toast(d.error || 'Could not save entry — database error')
         return
       }
       const created: ImportEntry = await res.json()
@@ -145,7 +146,8 @@ export default function ErpApp() {
         body: JSON.stringify(entry),
       })
       if (!res.ok) {
-        toast('Please fill date, qty, rate and vendor')
+        const d = await res.json().catch(() => ({}))
+        toast(d.error || 'Could not update entry — database error')
         return
       }
       const updated: ImportEntry = await res.json()
@@ -221,33 +223,53 @@ export default function ErpApp() {
   /* ---------- date-grouped module CRUD ---------- */
   const createGroup = useCallback(
     async (modId: string, date: string, items: string[][]) => {
-      const res = await fetch('/api/entries', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ module: modId, date, items }),
-      })
-      if (!res.ok) throw new Error('create failed')
-      const rec: GroupRec = await res.json()
-      setGroups((prev) => ({ ...prev, [modId]: [...(prev[modId] ?? []), rec] }))
+      try {
+        const res = await fetch('/api/entries', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ module: modId, date, items }),
+        })
+        if (!res.ok) {
+          const d = await res.json().catch(() => ({}))
+          toast(d.error || 'Could not save entry — database error')
+          return false
+        }
+        const rec: GroupRec = await res.json()
+        setGroups((prev) => ({ ...prev, [modId]: [...(prev[modId] ?? []), rec] }))
+        return true
+      } catch {
+        toast('Could not save entry — server not reachable')
+        return false
+      }
     },
-    []
+    [toast]
   )
 
   const updateGroup = useCallback(
     async (modId: string, id: string, date: string, items: string[][]) => {
-      const res = await fetch(`/api/entries/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date, items }),
-      })
-      if (!res.ok) throw new Error('update failed')
-      const rec: GroupRec = await res.json()
-      setGroups((prev) => ({
-        ...prev,
-        [modId]: (prev[modId] ?? []).map((g) => (g.id === id ? rec : g)),
-      }))
+      try {
+        const res = await fetch(`/api/entries/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ date, items }),
+        })
+        if (!res.ok) {
+          const d = await res.json().catch(() => ({}))
+          toast(d.error || 'Could not update entry — database error')
+          return false
+        }
+        const rec: GroupRec = await res.json()
+        setGroups((prev) => ({
+          ...prev,
+          [modId]: (prev[modId] ?? []).map((g) => (g.id === id ? rec : g)),
+        }))
+        return true
+      } catch {
+        toast('Could not update entry — server not reachable')
+        return false
+      }
     },
-    []
+    [toast]
   )
 
   const deleteGroup = useCallback((modId: string, id: string) => {
