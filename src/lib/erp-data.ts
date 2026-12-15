@@ -26,6 +26,16 @@ export interface ImportEntry {
 
 export type NewImport = Omit<ImportEntry, 'id'>
 
+export interface ProductRec {
+  id: string
+  name: string
+  category: string
+  price: number
+  status: string
+}
+
+export type NewProduct = Omit<ProductRec, 'id'>
+
 export interface GroupRec {
   id: string
   date: string
@@ -37,10 +47,14 @@ export const MATS: [string, string][] = [
   ['Sugar', 'kg'],
   ['Refined Flour', 'kg'],
   ['Desi Ghee', 'kg'],
+  ['Mava', 'kg'],
+  ['Milk Khoya', 'kg'],
+  ['Fresh Milk', 'L'],
+  ['Chhena', 'kg'],
   ['Cashew (Kaju)', 'kg'],
   ['Almond', 'kg'],
   ['Pistachio', 'kg'],
-  ['Milk Khoya', 'kg'],
+  ['Rice', 'kg'],
   ['Besan', 'kg'],
   ['Edible Oil', 'L'],
   ['Cardamom', 'kg'],
@@ -48,21 +62,38 @@ export const MATS: [string, string][] = [
   ['Raisins', 'kg'],
 ]
 
+export const PRODUCT_CATS = ['Sweets', 'Namkeen', 'Bakery']
+
+// full product master seed — covers every item of the shop's daily register
+export const PRODUCT_SEED: NewProduct[] = [
+  { name: 'Samosa', category: 'Namkeen', price: 240, status: 'Active' },
+  { name: 'Mix Chat', category: 'Namkeen', price: 160, status: 'Active' },
+  { name: 'Full Chat', category: 'Namkeen', price: 140, status: 'Active' },
+  { name: 'Chatta Special', category: 'Namkeen', price: 180, status: 'Active' },
+  { name: 'Aloo Bhujia', category: 'Namkeen', price: 260, status: 'Active' },
+  { name: 'Kadhi', category: 'Namkeen', price: 200, status: 'Active' },
+  { name: 'Ras Malai', category: 'Sweets', price: 420, status: 'Active' },
+  { name: 'Rasgulla', category: 'Sweets', price: 250, status: 'Active' },
+  { name: 'Gulab Jamun (Small)', category: 'Sweets', price: 300, status: 'Active' },
+  { name: 'Gulab Jamun (Large)', category: 'Sweets', price: 340, status: 'Active' },
+  { name: 'Balushahi', category: 'Sweets', price: 320, status: 'Active' },
+  { name: 'Mini Balushahi', category: 'Sweets', price: 320, status: 'Active' },
+  { name: 'Kaju Katli', category: 'Sweets', price: 900, status: 'Active' },
+  { name: 'Kala Kand', category: 'Sweets', price: 380, status: 'Active' },
+  { name: 'Chandrakala', category: 'Sweets', price: 420, status: 'Active' },
+  { name: 'Gajar Halwa', category: 'Sweets', price: 360, status: 'Active' },
+  { name: 'Milk Ladoo', category: 'Sweets', price: 300, status: 'Active' },
+  { name: 'Motichoor Laddoo', category: 'Sweets', price: 420, status: 'Active' },
+  { name: 'Jalebi', category: 'Sweets', price: 280, status: 'Active' },
+  { name: 'Paneer', category: 'Sweets', price: 400, status: 'Active' },
+  { name: 'Biscuit', category: 'Bakery', price: 180, status: 'Active' },
+]
+
 export const IMPORT_COLS = ['Date', 'Material', 'Qty', 'Rate (₹)', 'Amount (₹)', 'Vendor', 'Transport (₹)']
 
 export const MODULES: ErpModule[] = [
   { id: 'import', n: 'Material Import', d: 'Inward entries, vendors and item history', cols: [] },
-  {
-    id: 'product',
-    n: 'Product',
-    d: 'Sweets and snacks catalogue (many items under one date)',
-    cols: [
-      { label: 'Product' },
-      { label: 'Category', type: 'sel', options: ['Sweets', 'Namkeen', 'Bakery'] },
-      { label: 'Price (₹/kg)', type: 'num' },
-      { label: 'Status', type: 'sel', options: ['Active', 'Inactive'] },
-    ],
-  },
+  { id: 'product', n: 'Product', d: 'Sweets and snacks catalogue — every item shown in daily entry forms', cols: [] },
   {
     id: 'prod',
     n: 'Daily Production',
@@ -128,23 +159,6 @@ export const MODULES: ErpModule[] = [
 
 // seed records for date-grouped modules (matches v2 HTML)
 export const SEED_GROUPS: { module: string; date: string; items: string[][] }[] = [
-  {
-    module: 'product',
-    date: '2026-10-28',
-    items: [
-      ['Kaju Katli', 'Sweets', '900', 'Active'],
-      ['Motichoor Laddoo', 'Sweets', '420', 'Active'],
-      ['Aloo Bhujia', 'Namkeen', '260', 'Active'],
-    ],
-  },
-  {
-    module: 'product',
-    date: '2026-10-26',
-    items: [
-      ['Jalebi', 'Sweets', '280', 'Active'],
-      ['Samosa', 'Namkeen', '240', 'Active'],
-    ],
-  },
   {
     module: 'prod',
     date: '2026-10-28',

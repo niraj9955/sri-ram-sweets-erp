@@ -9,19 +9,26 @@ import {
   type Field,
   type GroupRec,
   type ImportEntry,
+  type ProductRec,
 } from '@/lib/erp-data'
 import { Ic } from './ErpIcons'
 import ImportPage from './ImportPage'
+import ProductPage from './ProductPage'
 
 interface ModulePageProps {
   mod: ErpModule
   imports: ImportEntry[]
   importsLoaded: boolean
+  products: ProductRec[]
+  productsLoaded: boolean
   groups: Record<string, GroupRec[]>
   groupsLoaded: boolean
   onAddImport: (entry: Omit<ImportEntry, 'id'>) => Promise<void>
   onUpdateImport: (id: string, entry: Omit<ImportEntry, 'id'>) => Promise<void>
   onDeleteImport: (id: string) => void
+  onAddProduct: (p: Omit<ProductRec, 'id'>) => Promise<boolean>
+  onUpdateProduct: (id: string, p: Omit<ProductRec, 'id'>) => Promise<boolean>
+  onDeleteProduct: (id: string) => void
   onCreateGroup: (modId: string, date: string, items: (string | number)[][]) => Promise<void>
   onUpdateGroup: (modId: string, id: string, date: string, items: (string | number)[][]) => Promise<void>
   onDeleteGroup: (modId: string, id: string) => void
@@ -42,6 +49,18 @@ export default function ModulePage(props: ModulePageProps) {
       />
     )
   }
+  if (mod.id === 'product') {
+    return (
+      <ProductPage
+        products={props.products}
+        productsLoaded={props.productsLoaded}
+        onAdd={props.onAddProduct}
+        onUpdate={props.onUpdateProduct}
+        onDelete={props.onDeleteProduct}
+        toast={props.toast}
+      />
+    )
+  }
   return <GenericPage {...props} />
 }
 
@@ -56,6 +75,7 @@ function Cell({ f, v }: { f: Field; v: string | number }) {
 
 function GenericPage({
   mod,
+  products,
   groups,
   groupsLoaded,
   onCreateGroup,
@@ -76,13 +96,15 @@ function GenericPage({
 
   const records = groups[mod.id] ?? []
 
-  // product names master (for pn datalist) — from the Product module
+  // product master names (for pn dropdown) — every product from the Product module
+  // plus any names already used in this module's rows (legacy entries)
   const names = useMemo(() => {
     const set = new Set<string>()
-    for (const r of groups['product'] ?? [])
+    for (const p of products) set.add(p.name)
+    for (const r of groups[mod.id] ?? [])
       for (const it of r.items) if (it[0]) set.add(String(it[0]))
-    return [...set]
-  }, [groups])
+    return [...set].sort((a, b) => a.localeCompare(b))
+  }, [products, groups, mod.id])
 
   const blank = () => mod.cols.map((c) => (c.type === 'sel' ? (c.options?.[0] ?? '') : ''))
 
@@ -208,22 +230,36 @@ function GenericPage({
           ))}
         </select>
       )
-    return (
-      <>
-        <input
-          data-c={ci}
-          type={t === 'num' ? 'number' : t === 'time' ? 'time' : 'text'}
-          min={t === 'num' ? 0 : undefined}
-          step={t === 'num' ? 'any' : undefined}
-          list={t === 'pn' ? 'pnl' : undefined}
-          autoComplete={t === 'pn' ? 'off' : undefined}
+    if (t === 'pn')
+      return (
+        <select
           value={v}
-          placeholder={c.label}
           aria-label={c.label}
           autoFocus={autoFocus}
           onChange={(e) => setItem(ri, ci, e.target.value)}
-        />
-      </>
+        >
+          <option value="">Select product…</option>
+          {names.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+          {v && !names.includes(v) && <option value={v}>{v}</option>}
+        </select>
+      )
+    return (
+      <input
+        data-c={ci}
+        type={t === 'num' ? 'number' : t === 'time' ? 'time' : 'text'}
+        min={t === 'num' ? 0 : undefined}
+        step={t === 'num' ? 'any' : undefined}
+        autoComplete="off"
+        value={v}
+        placeholder={c.label}
+        aria-label={c.label}
+        autoFocus={autoFocus}
+        onChange={(e) => setItem(ri, ci, e.target.value)}
+      />
     )
   }
 
@@ -317,11 +353,6 @@ function GenericPage({
               </tbody>
             </table>
           </div>
-          <datalist id="pnl">
-            {names.map((v) => (
-              <option key={v} value={v} />
-            ))}
-          </datalist>
           <div className="fa">
             <button
               className="btn g"

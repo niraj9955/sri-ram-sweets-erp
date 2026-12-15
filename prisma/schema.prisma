@@ -43,6 +43,16 @@ model ImportEntry {
   createdAt DateTime @default(now())
 }
 
+// product master — feeds every daily entry form dropdown
+model Product {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  category  String   @default("Sweets")
+  price     Float    @default(0) // ₹ per kg
+  status    String   @default("Active")
+  createdAt DateTime @default(now())
+}
+
 // date-grouped records for all modules except import: one record per date, many items
 model GroupedEntry {
   id        String   @id @default(cuid())

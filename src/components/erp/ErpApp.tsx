@@ -5,6 +5,7 @@ import {
   MODULES,
   type GroupRec,
   type ImportEntry,
+  type ProductRec,
 } from '@/lib/erp-data'
 import { Ic } from './ErpIcons'
 import Dashboard from './Dashboard'
@@ -39,8 +40,27 @@ export default function ErpApp() {
 
   const [imports, setImports] = useState<ImportEntry[]>([])
   const [importsLoaded, setImportsLoaded] = useState(false)
+  const [products, setProducts] = useState<ProductRec[]>([])
+  const [productsLoaded, setProductsLoaded] = useState(false)
   const [groups, setGroups] = useState<GroupsMap>({})
   const [groupsLoaded, setGroupsLoaded] = useState(false)
+
+  // load product master from database
+  useEffect(() => {
+    let alive = true
+    fetch('/api/products')
+      .then((r) => r.json())
+      .then((d) => {
+        if (alive && Array.isArray(d)) setProducts(d)
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setProductsLoaded(true)
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
 
   // load material imports from database
   useEffect(() => {
@@ -142,6 +162,58 @@ export default function ErpApp() {
       setImports((prev) => prev.filter((e) => e.id !== id))
       fetch(`/api/imports/${id}`, { method: 'DELETE' }).catch(() => {})
       toast('Entry deleted')
+    },
+    [toast]
+  )
+
+  /* ---------- product master CRUD ---------- */
+  const addProduct = useCallback(
+    async (p: Omit<ProductRec, 'id'>) => {
+      const res = await fetch('/api/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(p),
+      })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        toast(d.error || 'Could not save product')
+        return false
+      }
+      const created: ProductRec = await res.json()
+      setProducts((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)))
+      toast('Product saved')
+      return true
+    },
+    [toast]
+  )
+
+  const updateProduct = useCallback(
+    async (id: string, p: Omit<ProductRec, 'id'>) => {
+      const res = await fetch(`/api/products/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(p),
+      })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        toast(d.error || 'Could not update product')
+        return false
+      }
+      const updated: ProductRec = await res.json()
+      setProducts((prev) =>
+        prev.map((x) => (x.id === id ? updated : x)).sort((a, b) => a.name.localeCompare(b.name))
+      )
+      toast('Product updated')
+      return true
+    },
+    [toast]
+  )
+
+  const deleteProduct = useCallback(
+    (id: string) => {
+      setProducts((prev) => prev.filter((p) => p.id !== id))
+      fetch(`/api/products/${id}`, { method: 'DELETE' }).catch(() => {})
+      toast('Product deleted')
     },
     [toast]
   )
@@ -290,18 +362,23 @@ export default function ErpApp() {
             mod={curMod}
             imports={imports}
             importsLoaded={importsLoaded}
+            products={products}
+            productsLoaded={productsLoaded}
             groups={groups}
             groupsLoaded={groupsLoaded}
             onAddImport={addImport}
             onUpdateImport={updateImport}
             onDeleteImport={deleteImport}
+            onAddProduct={addProduct}
+            onUpdateProduct={updateProduct}
+            onDeleteProduct={deleteProduct}
             onCreateGroup={createGroup}
             onUpdateGroup={updateGroup}
             onDeleteGroup={deleteGroup}
             toast={toast}
           />
         ) : (
-          <Dashboard go={go} />
+          <Dashboard go={go} groups={groups} imports={imports} />
         )}
       </main>
 
